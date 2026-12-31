@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ar"
+ dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>خدمة توصيل الطعام</title>
+  <link rel="stylesheet" href="css/reset.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <style> html,body { min-height: 100%;}
+  body {display: flex;flex-direction: column;min-height: 100vh;}
+   main {flex: 1 0 auto; }
+    .footer { margin-top: auto; }</style>
+</head>
+<body>
+  <header class="header">
+         <div class="div1">
+       <a href="index.html" class="a1">لقمة سريعة</a>
+       <button type="button" class="button1">☰</button>
+
+       <nav class="nav1">
+        <ul>
+          <li><a href="index.html" >الرئيسية</a></li>
+          <li><a href="restaurants.html">المطاعم</a></li>
+          <li><a href="menu.html">قائمة الطعام</a></li>
+          <li><a href="checkout.html">إتمام الشراء</a></li>
+        </ul>
+       </nav>
+       <a href="checkout.html" class="a2" >
+        السلة <span class="span1" data-cart-count>0</span>
+      </a>
+      </div>
+  </header>
+   <main class="main2">
+    <section class="page" >
+      <h1 id="restaurants-title">المطاعم المتاحة</h1>
+      <p>اختر مطعماً لفتح قائمته وإضافة أطباقك المفضلة.</p>
+    </section>
+
+    <section class="controls-bar" >
+      <div class="search-box">
+        <label for="restaurant-search" class="visually-hidden">ابحث عن مطعم</label>
+        <input id="restaurant-search" type="search" placeholder="ابحث باسم المطعم...">
+      </div>
+      <div class="category-filters" >
+        <button type="button" class="button3 is-active" data-category="all">الكل</button>
+        <button type="button" class="button3" data-category="grills">مشويات</button>
+        <button type="button" class="button3" data-category="pizza">بيتزا</button>
+        <button type="button" class="button3" data-category="desserts">حلويات</button>
+      </div>
+      <div class="sort-box">
+        <label for="restaurant-sort">الترتيب:</label>
+        <select id="restaurant-sort">
+          <option value="rating">الأعلى تقييماً</option>
+          <option value="speed">الأسرع توصيلاً</option>
+        </select>
+      </div>
+    </section>
+
+    <section >
+      <div id="restaurants-grid" class="restaurants-grid"></div>
+      <div id="restaurants-empty" class="empty-state" hidden>
+        <p>لا توجد مطاعم مطابقة لبحثك الحالي.</p>
+        <button type="button" id="reset-filters" class="btn btn-secondary">إعادة ضبط الفلاتر</button>
+      </div>
+    </section>
+  </main>
+     <footer class="footer">
+    <div class="div4">
+      <p>لقمة سريعة — خدمة توصيل الطعام</p>
+      <nav class="nav2">
+        <a href="restaurants.html">المطاعم</a>
+        <a href="menu.html">قائمة الطعام</a>
+      </nav>
+    </div>
+
+    </footer>
+     <script src="js/performance.js" defer ></script>
+</body>
+</html>
