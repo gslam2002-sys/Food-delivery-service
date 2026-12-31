@@ -1,10 +1,10 @@
-var storeConfig = {
-  storeName: "لقمة سريعة",
+const storeConfig = {
+  storeName: "جيبلي معك",
   defaultFee: 10,
   freeDeliveryThreshold: 100
 };
 
-var restaurants = [
+const restaurants = [
   {
     id: 1,
     name: "مشويات الشام",
@@ -49,28 +49,104 @@ var restaurants = [
   }
 ];
 
-var cart = [];
-var selectedRestaurantId = 1;
-var selectedCategory = "all";
-var selectedMenuTab = "الكل";
+const CART_STORAGE_KEY = "lq_cart_v1";
+const SELECTED_RESTAURANT_KEY = "lq_selected_restaurant_v1";
+
+let cart = loadCartFromStorage();
+let selectedRestaurantId = getInitialRestaurantId();
+let selectedCategory = "all";
+let selectedMenuTab = "الكل";
+let toastTimer = null;
+
+function getInitialRestaurantId() {
+  const params = new URLSearchParams(window.location.search);
+  const fromQuery = Number(params.get("restaurant"));
+  if (fromQuery && restaurants.some(r => r.id === fromQuery)) {
+    return fromQuery;
+  }
+
+  try {
+    const saved = Number(localStorage.getItem(SELECTED_RESTAURANT_KEY));
+    if (saved && restaurants.some(r => r.id === saved)) {
+      return saved;
+    }
+  } catch (_) {}
+
+  return restaurants[0].id;
+}
+
+function loadCartFromStorage() {
+  try {
+    const raw = localStorage.getItem(CART_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveCartToStorage() {
+  try {
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+  } catch (_) {}
+}
+
+function showToast(message) {
+  let toast = document.getElementById("lq-toast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "lq-toast";
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
+    toast.style.cssText = [
+      "position:fixed",
+      "bottom:20px",
+      "left:50%",
+      "transform:translateX(-50%) translateY(16px)",
+      "background:#1f2937",
+      "color:#fff",
+      "padding:10px 18px",
+      "border-radius:10px",
+      "font-size:14px",
+      "box-shadow:0 10px 25px rgba(0,0,0,0.2)",
+      "opacity:0",
+      "transition:opacity 0.2s ease, transform 0.2s ease",
+      "z-index:9999",
+      "pointer-events:none"
+    ].join(";");
+    document.body.appendChild(toast);
+  }
+
+  toast.textContent = message;
+  toast.style.opacity = "1";
+  toast.style.transform = "translateX(-50%) translateY(0)";
+
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.style.opacity = "0";
+    toast.style.transform = "translateX(-50%) translateY(16px)";
+  }, 2200);
+}
 
 function showView(viewId) {
-  var views = ["restaurants-view", "menu-view", "checkout-view"];
-  for (var i = 0; i < views.length; i++) {
-    var el = document.getElementById(views[i]);
+  const views = ["restaurants-view", "menu-view", "checkout-view"];
+  for (let i = 0; i < views.length; i++) {
+    const el = document.getElementById(views[i]);
     if (el) {
       el.style.display = (views[i] === viewId) ? "block" : "none";
     }
   }
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function calculateDeliveryFee(cityName, subtotal) {
-  var cleanSubtotal = isNaN(subtotal) ? 0 : Math.max(0, Number(subtotal));
+  const cleanSubtotal = isNaN(subtotal) ? 0 : Math.max(0, Number(subtotal));
   if (cleanSubtotal === 0 || cleanSubtotal >= storeConfig.freeDeliveryThreshold) {
     return 0;
   }
-  var fee = storeConfig.defaultFee;
-  var city = String(cityName || "").trim();
+  let fee = storeConfig.defaultFee;
+  const city = String(cityName || "").trim();
   switch (city) {
     case "غزة":
     case "خان يونس":
@@ -88,28 +164,35 @@ function calculateDeliveryFee(cityName, subtotal) {
 }
 
 function updateCartCounter() {
-  var total = 0;
-  for (var i = 0; i < cart.length; i++) {
-    total = total + cart[i].qty;
+  let total = 0;
+  for (let i = 0; i < cart.length; i++) {
+    total += cart[i].qty;
   }
-  var badges = document.getElementsByClassName("span1");
-  for (var j = 0; j < badges.length; j++) {
+  const badges = document.getElementsByClassName("span1");
+  for (let j = 0; j < badges.length; j++) {
     badges[j].textContent = String(total);
   }
 }
 
 function getCartSubtotal() {
-  var sum = 0;
-  for (var i = 0; i < cart.length; i++) {
-    sum = sum + (cart[i].price * cart[i].qty);
+  let sum = 0;
+  for (let i = 0; i < cart.length; i++) {
+    sum += (cart[i].price * cart[i].qty);
   }
   return sum;
 }
 
+function syncCartUI() {
+  saveCartToStorage();
+  updateCartCounter();
+  renderCartDrawer();
+  renderCheckoutSummary();
+}
+
 function addDishToCart(dishId) {
-  var found = null;
-  for (var i = 0; i < restaurants.length; i++) {
-    for (var j = 0; j < restaurants[i].menu.length; j++) {
+  let found = null;
+  for (let i = 0; i < restaurants.length; i++) {
+    for (let j = 0; j < restaurants[i].menu.length; j++) {
       if (restaurants[i].menu[j].id === dishId) {
         found = restaurants[i].menu[j];
       }
@@ -117,10 +200,10 @@ function addDishToCart(dishId) {
   }
   if (!found) return;
 
-  var exists = false;
-  for (var k = 0; k < cart.length; k++) {
+  let exists = false;
+  for (let k = 0; k < cart.length; k++) {
     if (cart[k].id === found.id) {
-      cart[k].qty = cart[k].qty + 1;
+      cart[k].qty += 1;
       exists = true;
     }
   }
@@ -128,93 +211,139 @@ function addDishToCart(dishId) {
     cart.push({ id: found.id, name: found.name, price: found.price, qty: 1 });
   }
 
-  updateCartCounter();
-  renderCartDrawer();
-  renderCheckoutSummary();
+  syncCartUI();
+  showToast(`تمت إضافة "${found.name}" إلى السلة`);
+}
+window.addDishToCart = addDishToCart;
+
+function changeCartQty(dishId, delta) {
+  for (let i = 0; i < cart.length; i++) {
+    if (cart[i].id === dishId) {
+      cart[i].qty += delta;
+      if (cart[i].qty <= 0) {
+        const removedName = cart[i].name;
+        cart.splice(i, 1);
+        showToast(`تمت إزالة "${removedName}" من السلة`);
+      }
+      break;
+    }
+  }
+  syncCartUI();
+}
+
+function clearCart() {
+  if (cart.length === 0) return;
+  cart = [];
+  syncCartUI();
+  showToast("تم تفريغ السلة");
 }
 
 function renderRestaurantsGrid() {
-  var grid = document.getElementById("restaurants-grid");
+  const grid = document.getElementById("restaurants-grid");
   if (!grid) return;
 
-  var searchInput = document.getElementById("restaurant-search");
-  var sortSelect = document.getElementById("restaurant-sort");
-  var query = searchInput ? searchInput.value.trim() : "";
-  var sortBy = sortSelect ? sortSelect.value : "rating";
+  const searchInput = document.getElementById("restaurant-search");
+  const sortSelect = document.getElementById("restaurant-sort");
+  const query = searchInput ? searchInput.value.trim() : "";
+  const sortBy = sortSelect ? sortSelect.value : "rating";
 
-  var list = [];
-  for (var i = 0; i < restaurants.length; i++) {
-    var r = restaurants[i];
-    var matchCat = (selectedCategory === "all" || r.category === selectedCategory);
-    var matchQuery = (query === "" || r.name.indexOf(query) !== -1 || r.desc.indexOf(query) !== -1);
+  const list = [];
+  for (let i = 0; i < restaurants.length; i++) {
+    const r = restaurants[i];
+    const matchCat = (selectedCategory === "all" || r.category === selectedCategory);
+    const matchQuery = (query === "" || r.name.indexOf(query) !== -1 || r.desc.indexOf(query) !== -1);
     if (matchCat && matchQuery) {
       list.push(r);
     }
   }
 
-  for (var a = 0; a < list.length; a++) {
-    for (var b = a + 1; b < list.length; b++) {
-      var swap = false;
+  for (let a = 0; a < list.length; a++) {
+    for (let b = a + 1; b < list.length; b++) {
+      let swap = false;
       if (sortBy === "rating" && list[b].rating > list[a].rating) swap = true;
       if (sortBy === "speed" && list[b].deliveryTime < list[a].deliveryTime) swap = true;
       if (swap) {
-        var temp = list[a];
+        const temp = list[a];
         list[a] = list[b];
         list[b] = temp;
       }
     }
   }
 
-  var emptyEl = document.getElementById("restaurants-empty");
+  const emptyEl = document.getElementById("restaurants-empty");
   grid.innerHTML = "";
   if (list.length === 0) {
-    if (emptyEl) emptyEl.style.display = "block";
+    if (emptyEl) {
+      emptyEl.hidden = false;
+      emptyEl.style.display = "block";
+    }
     return;
   }
-  if (emptyEl) emptyEl.style.display = "none";
+  if (emptyEl) {
+    emptyEl.hidden = true;
+    emptyEl.style.display = "none";
+  }
 
-  for (var i = 0; i < list.length; i++) {
-    var item = list[i];
-    var card = document.createElement("article");
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    const card = document.createElement("article");
     card.className = "article1";
     card.innerHTML =
       "<h3>" + item.name + "</h3>" +
       "<p>" + item.desc + "</p>" +
       "<p>★ " + item.rating + " | " + item.deliveryTime + " دقيقة | توصيل: " + item.fee + "</p>" +
-      "<button type=\"button\" class=\"btn btn-primary btn-block\" onclick=\"openRestaurantMenu(" + item.id + ")\">عرض القائمة</button>";
+      "<button type=\"button\" class=\"btn btn-primary btn-block\" data-restaurant-id=\"" + item.id + "\">عرض القائمة</button>";
     grid.appendChild(card);
   }
 }
 
 function openRestaurantMenu(id) {
-  selectedRestaurantId = id;
+  const numericId = Number(id);
+  selectedRestaurantId = numericId;
   selectedMenuTab = "الكل";
-  renderMenuPage();
-  showView("menu-view");
+
+  try {
+    localStorage.setItem(SELECTED_RESTAURANT_KEY, String(numericId));
+  } catch (_) {}
+
+  if (document.getElementById("menu-view")) {
+    renderMenuPage();
+    showView("menu-view");
+    return;
+  }
+
+  window.location.href = `menu.html?restaurant=${numericId}`;
 }
+window.openRestaurantMenu = openRestaurantMenu;
 
 function renderMenuPage() {
-  var menuGrid = document.getElementById("menu-grid");
+  const menuGrid = document.getElementById("menu-grid");
   if (!menuGrid) return;
 
-  var current = restaurants[0];
-  for (var i = 0; i < restaurants.length; i++) {
+  let current = restaurants[0];
+  for (let i = 0; i < restaurants.length; i++) {
     if (restaurants[i].id === selectedRestaurantId) {
       current = restaurants[i];
     }
   }
 
-  document.getElementById("restaurant-name").textContent = current.name;
-  document.getElementById("restaurant-desc").textContent = current.desc;
-  document.getElementById("span2").textContent = "★ " + current.rating;
-  document.getElementById("span3").textContent = current.deliveryTime + " دقيقة";
-  document.getElementById("span4").textContent = "رسوم التوصيل: " + current.fee;
+  const nameEl = document.getElementById("restaurant-name");
+  const descEl = document.getElementById("restaurant-desc");
+  const span2 = document.getElementById("span2");
+  const span3 = document.getElementById("span3");
+  const span4 = document.getElementById("span4");
+
+  if (nameEl) nameEl.textContent = current.name;
+  if (descEl) descEl.textContent = current.desc;
+  if (span2) span2.textContent = "★ " + current.rating;
+  if (span3) span3.textContent = current.deliveryTime + " دقيقة";
+  if (span4) span4.textContent = "رسوم التوصيل: " + current.fee;
 
   menuGrid.innerHTML = "";
-  for (var j = 0; j < current.menu.length; j++) {
-    var dish = current.menu[j];
+  for (let j = 0; j < current.menu.length; j++) {
+    const dish = current.menu[j];
     if (selectedMenuTab === "الكل" || dish.category === selectedMenuTab) {
-      var card = document.createElement("article");
+      const card = document.createElement("article");
       card.className = "article1";
       card.innerHTML =
         "<h3>" + dish.name + "</h3>" +
@@ -227,8 +356,8 @@ function renderMenuPage() {
 }
 
 function renderCartDrawer() {
-  var listEl = document.getElementById("cart-items");
-  var subtotalEl = document.getElementById("cart-subtotal");
+  const listEl = document.getElementById("cart-items");
+  const subtotalEl = document.getElementById("cart-subtotal");
   if (!listEl || !subtotalEl) return;
 
   listEl.innerHTML = "";
@@ -238,39 +367,118 @@ function renderCartDrawer() {
     return;
   }
 
-  for (var i = 0; i < cart.length; i++) {
-    var li = document.createElement("li");
-    li.textContent = cart[i].name + " × " + cart[i].qty + " = " + (cart[i].price * cart[i].qty);
+  for (let i = 0; i < cart.length; i++) {
+    const item = cart[i];
+    const li = document.createElement("li");
+    li.style.display = "flex";
+    li.style.alignItems = "center";
+    li.style.justifyContent = "space-between";
+    li.style.gap = "8px";
+    li.style.marginBottom = "8px";
+
+    const label = document.createElement("span");
+    label.textContent = item.name + " = " + (item.price * item.qty);
+
+    const controls = document.createElement("span");
+    controls.style.display = "inline-flex";
+    controls.style.alignItems = "center";
+    controls.style.gap = "6px";
+
+    const decBtn = document.createElement("button");
+    decBtn.type = "button";
+    decBtn.className = "btn btn-secondary";
+    decBtn.textContent = "-";
+    decBtn.onclick = () => changeCartQty(item.id, -1);
+
+    const qtySpan = document.createElement("strong");
+    qtySpan.textContent = String(item.qty);
+
+    const incBtn = document.createElement("button");
+    incBtn.type = "button";
+    incBtn.className = "btn btn-secondary";
+    incBtn.textContent = "+";
+    incBtn.onclick = () => changeCartQty(item.id, 1);
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "btn btn-secondary";
+    delBtn.textContent = "×";
+    delBtn.onclick = () => changeCartQty(item.id, -item.qty);
+
+    controls.appendChild(decBtn);
+    controls.appendChild(qtySpan);
+    controls.appendChild(incBtn);
+    controls.appendChild(delBtn);
+
+    li.appendChild(label);
+    li.appendChild(controls);
     listEl.appendChild(li);
   }
+
+  const clearLi = document.createElement("li");
+  clearLi.style.marginTop = "8px";
+  const clearBtn = document.createElement("button");
+  clearBtn.type = "button";
+  clearBtn.className = "btn btn-secondary btn-block";
+  clearBtn.textContent = "تفريغ السلة";
+  clearBtn.onclick = clearCart;
+  clearLi.appendChild(clearBtn);
+  listEl.appendChild(clearLi);
+
   subtotalEl.textContent = String(getCartSubtotal());
 }
 
 function renderCheckoutSummary() {
-  var listEl = document.getElementById("checkout-items");
+  const listEl = document.getElementById("checkout-items");
   if (!listEl) return;
 
-  var cityInput = document.getElementById("city");
-  var subtotal = getCartSubtotal();
-  var fee = calculateDeliveryFee(cityInput ? cityInput.value : "", subtotal);
+  const cityInput = document.getElementById("city");
+  const subtotal = getCartSubtotal();
+  const fee = calculateDeliveryFee(cityInput ? cityInput.value : "", subtotal);
 
   listEl.innerHTML = "";
-  for (var i = 0; i < cart.length; i++) {
-    var li = document.createElement("li");
+  for (let i = 0; i < cart.length; i++) {
+    const li = document.createElement("li");
     li.textContent = cart[i].name + " (×" + cart[i].qty + ") - " + (cart[i].price * cart[i].qty);
     listEl.appendChild(li);
   }
 
-  document.getElementById("checkout-subtotal").textContent = String(subtotal);
-  document.getElementById("checkout-fee").textContent = String(fee);
-  document.getElementById("checkout-total").textContent = String(subtotal + fee);
+  const subtotalEl = document.getElementById("checkout-subtotal");
+  const feeEl = document.getElementById("checkout-fee");
+  const totalEl = document.getElementById("checkout-total");
+  const freeHintEl = document.getElementById("free-delivery-hint");
+
+  if (subtotalEl) subtotalEl.textContent = String(subtotal);
+  if (feeEl) feeEl.textContent = String(fee);
+  if (totalEl) totalEl.textContent = String(subtotal + fee);
+
+  if (freeHintEl) {
+    if (subtotal > 0 && subtotal < storeConfig.freeDeliveryThreshold) {
+      const remaining = storeConfig.freeDeliveryThreshold - subtotal;
+      freeHintEl.textContent = `أضف ${remaining} للحصول على توصيل مجاني.`;
+    } else if (subtotal >= storeConfig.freeDeliveryThreshold) {
+      freeHintEl.textContent = "مبروك! حصلت على توصيل مجاني.";
+    } else {
+      freeHintEl.textContent = "";
+    }
+  }
 }
 
 function initEvents() {
-  var filterBtns = document.getElementsByClassName("button3");
-  for (var i = 0; i < filterBtns.length; i++) {
+  const restaurantsGrid = document.getElementById("restaurants-grid");
+  if (restaurantsGrid) {
+    restaurantsGrid.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-restaurant-id]");
+      if (!btn) return;
+      const id = btn.getAttribute("data-restaurant-id");
+      if (id) openRestaurantMenu(id);
+    });
+  }
+
+  const filterBtns = document.getElementsByClassName("button3");
+  for (let i = 0; i < filterBtns.length; i++) {
     filterBtns[i].onclick = function () {
-      for (var k = 0; k < filterBtns.length; k++) {
+      for (let k = 0; k < filterBtns.length; k++) {
         filterBtns[k].className = "button3";
       }
       this.className = "button3 is-active";
@@ -279,10 +487,10 @@ function initEvents() {
     };
   }
 
-  var tabs = document.getElementsByClassName("button2");
-  for (var m = 0; m < tabs.length; m++) {
+  const tabs = document.getElementsByClassName("button2");
+  for (let m = 0; m < tabs.length; m++) {
     tabs[m].onclick = function () {
-      for (var n = 0; n < tabs.length; n++) {
+      for (let n = 0; n < tabs.length; n++) {
         tabs[n].className = "button2";
       }
       this.className = "button2 is-active";
@@ -291,27 +499,45 @@ function initEvents() {
     };
   }
 
-  var searchInput = document.getElementById("restaurant-search");
-  if (searchInput) searchInput.onkeyup = renderRestaurantsGrid;
+  const searchInput = document.getElementById("restaurant-search");
+  if (searchInput) {
+    searchInput.oninput = renderRestaurantsGrid;
+    searchInput.onkeyup = renderRestaurantsGrid;
+  }
 
-  var sortSelect = document.getElementById("restaurant-sort");
+  const sortSelect = document.getElementById("restaurant-sort");
   if (sortSelect) sortSelect.onchange = renderRestaurantsGrid;
 
-  var resetBtn = document.getElementById("reset-filters");
+  const resetBtn = document.getElementById("reset-filters");
   if (resetBtn) {
     resetBtn.onclick = function () {
       if (searchInput) searchInput.value = "";
       selectedCategory = "all";
+      for (let k = 0; k < filterBtns.length; k++) {
+        const cat = filterBtns[k].getAttribute("data-category") || "all";
+        filterBtns[k].className = (cat === "all") ? "button3 is-active" : "button3";
+      }
       renderRestaurantsGrid();
+      showToast("تمت إعادة ضبط الفلاتر");
     };
   }
 
-  var backToRestaurants = document.getElementById("back-to-restaurants");
+  const menuToggleBtns = document.getElementsByClassName("button1");
+  const navEl = document.querySelector(".nav1");
+  for (let i = 0; i < menuToggleBtns.length; i++) {
+    menuToggleBtns[i].onclick = function () {
+      if (!navEl) return;
+      const isOpen = navEl.style.display === "block";
+      navEl.style.display = isOpen ? "none" : "block";
+    };
+  }
+
+  const backToRestaurants = document.getElementById("back-to-restaurants");
   if (backToRestaurants) {
     backToRestaurants.onclick = function () { showView("restaurants-view"); };
   }
 
-  var goToCheckout = document.getElementById("go-to-checkout");
+  const goToCheckout = document.getElementById("go-to-checkout");
   if (goToCheckout) {
     goToCheckout.onclick = function () {
       renderCheckoutSummary();
@@ -319,32 +545,44 @@ function initEvents() {
     };
   }
 
-  var backToMenu = document.getElementById("back-to-menu");
+  const backToMenu = document.getElementById("back-to-menu");
   if (backToMenu) {
     backToMenu.onclick = function () { showView("menu-view"); };
   }
 
-  var cityInput = document.getElementById("city");
-  if (cityInput) cityInput.onchange = renderCheckoutSummary;
+  const cityInput = document.getElementById("city");
+  if (cityInput) {
+    cityInput.oninput = renderCheckoutSummary;
+    cityInput.onchange = renderCheckoutSummary;
+  }
 
-  var form = document.getElementById("checkout-form");
+  const form = document.getElementById("checkout-form");
   if (form) {
     form.onsubmit = function (e) {
       e.preventDefault();
       if (cart.length === 0) {
-        alert("أضف طبقاً واحداً على الأقل قبل تأكيد الطلب.");
+        showToast("أضف طبقاً واحداً على الأقل قبل تأكيد الطلب.");
         return;
       }
-      document.getElementById("order-id").textContent = "LQ-" + Math.floor(Math.random() * 900000 + 100000);
+      const orderId = "LQ-" + Math.floor(Math.random() * 900000 + 100000);
+      const orderIdEl = document.getElementById("order-id");
+      const confirmationEl = document.getElementById("order-confirmation");
+
+      if (orderIdEl) orderIdEl.textContent = orderId;
       form.style.display = "none";
-      document.getElementById("order-confirmation").style.display = "block";
+      if (confirmationEl) {
+        confirmationEl.hidden = false;
+        confirmationEl.removeAttribute("hidden");
+        confirmationEl.style.display = "block";
+      }
+
       cart = [];
-      updateCartCounter();
-      renderCartDrawer();
-      renderCheckoutSummary();
+      syncCartUI();
+      showToast("تم تأكيد طلبك برقم " + orderId);
     };
   }
-  var navMenuLink = document.getElementById("nav-menu-link");
+
+  const navMenuLink = document.getElementById("nav-menu-link");
   if (navMenuLink) {
     navMenuLink.onclick = function (e) {
       if (document.getElementById("menu-view")) {
@@ -356,7 +594,8 @@ function initEvents() {
   }
 }
 
-window.onload = function () {
+function initApp() {
+  selectedRestaurantId = getInitialRestaurantId();
   initEvents();
   renderRestaurantsGrid();
   renderMenuPage();
@@ -364,9 +603,17 @@ window.onload = function () {
   renderCheckoutSummary();
   updateCartCounter();
 
-  if (window.location.hash === "#menu" && document.getElementById("menu-view")) {
-    showView("menu-view");
-  } else {
-    showView("restaurants-view");
+  if (document.getElementById("restaurants-view") || document.getElementById("menu-view") || document.getElementById("checkout-view")) {
+    if (window.location.hash === "#menu" && document.getElementById("menu-view")) {
+      showView("menu-view");
+    } else if (document.getElementById("restaurants-view")) {
+      showView("restaurants-view");
+    }
   }
-};
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initApp);
+} else {
+  initApp();
+}
